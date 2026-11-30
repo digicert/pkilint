@@ -3,12 +3,15 @@ from typing import NamedTuple, Set, Optional
 
 from cryptography import exceptions
 from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, ed448
 from pyasn1.codec.der.encoder import encode
 from pyasn1.error import PyAsn1Error
 from pyasn1.type import univ
 from pyasn1_alt_modules import rfc5280, rfc8410, rfc3279, rfc5480
+from pyasn1_fasder import decode_der
 
 from pkilint import validation, util, document
+from pkilint.ietf.asn1 import rfc10073
 from pkilint.itu import bitstring
 from pkilint.nist.asn1 import csor
 from pkilint.pkix.certificate.certificate_extension import KeyUsageBitName
@@ -290,6 +293,13 @@ class SpkiKeyUsageConsistencyValidator(validation.Validator):
         "pkix.key_usage_value_prohibited_for_mlkem",
     )
 
+    VALIDATION_COMPOSITE_MLDSA_PROHIBITED_KEY_USAGE_VALUE = (
+        validation.ValidationFinding(
+            validation.ValidationFindingSeverity.ERROR,
+            "pkix.key_usage_value_prohibited_for_composite_mldsa",
+        )
+    )
+
     VALIDATION_UNSUPPORTED_PUBLIC_KEY_ALGORITHM = validation.ValidationFinding(
         validation.ValidationFindingSeverity.NOTICE,
         "pkix.public_key_algorithm_unsupported",
@@ -402,6 +412,15 @@ class SpkiKeyUsageConsistencyValidator(validation.Validator):
         required=None,
     )
 
+    _COMPOSITE_MLDSA = AlgorithmKeyUsageRequirement(
+        allowed=KeyUsageBitsAndValidationFindingPair(
+            # see RFC 10073, section 5.2
+            key_usage_bits=_DIGITAL_SIGNATURE_ALGORITHM_BITS,
+            validation_finding=VALIDATION_COMPOSITE_MLDSA_PROHIBITED_KEY_USAGE_VALUE,
+        ),
+        required=None,
+    )
+
     _KEY_USAGE_VALUE_ALLOWANCES = {}
 
     def __init__(self):
@@ -436,6 +455,7 @@ class SpkiKeyUsageConsistencyValidator(validation.Validator):
                 **{k: self._SLHDSA for k in csor.SLHDSA_OIDS},
                 **{k: self._HASH_SLHDSA for k in csor.HASH_SLHDSA_OIDS},
                 **{k: self._MLKEM for k in csor.MLKEM_OIDS},
+                **{k: self._COMPOSITE_MLDSA for k in rfc10073.COMPOSITE_MLDSA_OIDS},
             }
         )
 
@@ -529,6 +549,103 @@ class CaPrehashPublicKeyValidator(validation.Validator):
             raise validation.ValidationFindingEncountered(
                 finding,
                 f"Prohibited public key algorithm in CA certificate: {str(spki_alg_oid)}",
+            )
+
+
+class CompositeMlDsaPublicKeyValidator(validation.Validator):
+    """Validates the two components of a composite ML-DSA public key (RFC 10073, section 4):
+    the ML-DSA public key of the named parameter set, followed by the traditional public
+    key in the encoding the section requires.
+    """
+
+    VALIDATION_COMPOSITE_MLDSA_PUBLIC_KEY_INVALID = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.composite_mldsa_public_key_invalid",
+    )
+
+    _EC_CURVES = {
+        "P-256": (ec.SECP256R1(), 65),
+        "P-384": (ec.SECP384R1(), 97),
+        "P-521": (ec.SECP521R1(), 133),
+        "brainpoolP256r1": (ec.BrainpoolP256R1(), 65),
+        "brainpoolP384r1": (ec.BrainpoolP384R1(), 97),
+    }
+
+    def __init__(self):
+        super().__init__(
+            validations=[self.VALIDATION_COMPOSITE_MLDSA_PUBLIC_KEY_INVALID],
+            pdu_class=rfc5280.SubjectPublicKeyInfo,
+            predicate=lambda n: n.navigate("algorithm.algorithm").pdu
+            in rfc10073.COMPOSITE_MLDSA_OIDS,
+        )
+
+    def _traditional_key_problem(self, alg, key: bytes) -> Optional[str]:
+        if alg.traditional is rfc10073.TraditionalAlgorithm.RSA:
+            try:
+                rsa_public_key, rest = decode_der(key, asn1Spec=rfc3279.RSAPublicKey())
+            except (ValueError, PyAsn1Error) as e:
+                return (
+                    f"the traditional component is not a DER-encoded RSAPublicKey: {e}"
+                )
+
+            if rest:
+                return f"{len(rest)} octet(s) follow the RSAPublicKey"
+
+            modulus_bits = int(rsa_public_key["modulus"]).bit_length()
+
+            if modulus_bits != alg.traditional_parameter:
+                return (
+                    f"the RSA modulus is {modulus_bits} bits, but the algorithm requires "
+                    f"{alg.traditional_parameter}"
+                )
+        elif alg.traditional is rfc10073.TraditionalAlgorithm.ECDSA:
+            curve, point_size = self._EC_CURVES[alg.traditional_parameter]
+
+            if len(key) != point_size or key[0] != 0x04:
+                return (
+                    f"the traditional component is not an uncompressed {alg.traditional_parameter} "
+                    f"point of {point_size} octets"
+                )
+
+            try:
+                ec.EllipticCurvePublicKey.from_encoded_point(curve, key)
+            except ValueError:
+                return f"the traditional component is not a point on {alg.traditional_parameter}"
+        else:
+            key_class, key_size = (
+                (ed25519.Ed25519PublicKey, 32)
+                if alg.traditional is rfc10073.TraditionalAlgorithm.ED25519
+                else (ed448.Ed448PublicKey, 57)
+            )
+
+            if len(key) != key_size:
+                return f"the traditional component is {len(key)} octets, but must be {key_size}"
+
+            try:
+                key_class.from_public_bytes(key)
+            except ValueError as e:
+                return f"the traditional component is not a valid public key: {e}"
+
+        return None
+
+    def validate(self, node):
+        alg = rfc10073.COMPOSITE_ALGORITHMS[node.navigate("algorithm.algorithm").pdu]
+        key = node.navigate("subjectPublicKey").pdu.asOctets()
+
+        if len(key) <= alg.mldsa_public_key_size:
+            problem = (
+                f"the key is {len(key)} octets, which leaves no traditional component after "
+                f"the {alg.mldsa_public_key_size}-octet ML-DSA public key"
+            )
+        else:
+            problem = self._traditional_key_problem(
+                alg, key[alg.mldsa_public_key_size :]
+            )
+
+        if problem:
+            raise validation.ValidationFindingEncountered(
+                self.VALIDATION_COMPOSITE_MLDSA_PUBLIC_KEY_INVALID,
+                f"{alg.name}: {problem}",
             )
 
 
