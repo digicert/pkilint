@@ -591,12 +591,28 @@ class CompositeMlDsaPublicKeyValidator(validation.Validator):
             if rest:
                 return f"{len(rest)} octet(s) follow the RSAPublicKey"
 
-            modulus_bits = int(rsa_public_key["modulus"]).bit_length()
+            modulus = int(rsa_public_key["modulus"])
+            exponent = int(rsa_public_key["publicExponent"])
+
+            # A DER INTEGER may be negative, and the bit length of a negative
+            # modulus is that of its magnitude, so check the sign first.
+            if modulus <= 0:
+                return "the RSA modulus is not a positive integer"
+
+            modulus_bits = modulus.bit_length()
 
             if modulus_bits != alg.traditional_parameter:
                 return (
                     f"the RSA modulus is {modulus_bits} bits, but the algorithm requires "
                     f"{alg.traditional_parameter}"
+                )
+
+            # RFC 8017, section 3.1: e is between 3 and n - 1, and coprime to
+            # lambda(n), which is even, so e is odd.
+            if not 3 <= exponent < modulus or exponent % 2 == 0:
+                return (
+                    f"the RSA public exponent {exponent} is not an odd integer between 3 and "
+                    f"n - 1 (RFC 8017, section 3.1)"
                 )
         elif alg.traditional is rfc10073.TraditionalAlgorithm.ECDSA:
             curve, point_size = self._EC_CURVES[alg.traditional_parameter]
