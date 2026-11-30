@@ -2,6 +2,20 @@
 
 All notable changes to this project from version 0.9.3 onwards are documented in this file.
 
+## 0.13.5 - 2026-11-30
+
+### New features/enhancements
+
+- Add support for S/MIME BR ballot SMC018 EKU sunset (#222)
+- Update TLS BR version to 2.3.1 and allow Name Constraints extension in Cross-CA certificates (#220)
+- Update OCSP Responder Certificate Policies extension presence to SHOULD NOT (#221)
+- Update Subscriber Authority Information Access extension presence to SHOULD (#218)
+- Scope the CI token and pin the workflow actions by commit (#216 - implemented by @Totara-thib)
+
+### Fixes
+
+- Update `registrationStateOrProvince` minimum size constraint to 1 in `CABFOrganizationIdentifier` (#217)
+
 ## 0.13.4 - 2026-11-11
 
 ### New features/enhancements
