@@ -403,6 +403,7 @@ def create_pkix_certificate_validator_container(decoding_validators, validators)
         certificate_validator.CorrectVersionValidator(),
         pkix.CertificateSerialNumberValidator(),
         certificate_validator.SignatureAlgorithmMatchValidator(),
+        certificate_key.CompositeMlDsaSignatureValidator(),
         certificate_extension.SubjectKeyIdentifierPresenceValidator(),
         certificate_extension.AuthorityKeyIdentifierPresenceValidator(),
         certificate_extension.KeyUsagePresenceValidator(),

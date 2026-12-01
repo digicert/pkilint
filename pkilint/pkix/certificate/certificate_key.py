@@ -665,6 +665,82 @@ class CompositeMlDsaPublicKeyValidator(validation.Validator):
             )
 
 
+class CompositeMlDsaSignatureValidator(validation.Validator):
+    """Validates the two components of a composite ML-DSA signature value (RFC 10073,
+    section 4): the ML-DSA signature of the named parameter set, followed by the
+    traditional signature in the encoding the section requires. The signature is not
+    verified.
+    """
+
+    VALIDATION_COMPOSITE_MLDSA_SIGNATURE_INVALID = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.composite_mldsa_signature_invalid",
+    )
+
+    # RFC 8032, section 3: an EdDSA signature has 2 * b bits
+    _EDDSA_SIGNATURE_SIZES = {
+        rfc10073.TraditionalAlgorithm.ED25519: 64,
+        rfc10073.TraditionalAlgorithm.ED448: 114,
+    }
+
+    def __init__(self):
+        super().__init__(
+            validations=[self.VALIDATION_COMPOSITE_MLDSA_SIGNATURE_INVALID],
+            path="certificate.signature",
+            predicate=lambda n: n.navigate("^.signatureAlgorithm.algorithm").pdu
+            in rfc10073.COMPOSITE_MLDSA_OIDS,
+        )
+
+    def _traditional_signature_problem(self, alg, signature: bytes) -> Optional[str]:
+        if alg.traditional is rfc10073.TraditionalAlgorithm.ECDSA:
+            try:
+                _, rest = decode_der(signature, asn1Spec=rfc3279.ECDSA_Sig_Value())
+            except (ValueError, PyAsn1Error) as e:
+                return f"the traditional signature is not a DER-encoded Ecdsa-Sig-Value: {e}"
+
+            if rest:
+                return f"{len(rest)} octet(s) follow the Ecdsa-Sig-Value"
+
+            return None
+
+        if alg.traditional is rfc10073.TraditionalAlgorithm.RSA:
+            # RFC 8017, sections 8.1.1 and 8.2.1: an octet string whose length is the
+            # length in octets of the modulus
+            signature_size = alg.traditional_parameter // 8
+        else:
+            signature_size = self._EDDSA_SIGNATURE_SIZES[alg.traditional]
+
+        if len(signature) != signature_size:
+            return (
+                f"the traditional signature is {len(signature)} octets, but must be "
+                f"{signature_size}"
+            )
+
+        return None
+
+    def validate(self, node):
+        alg = rfc10073.COMPOSITE_ALGORITHMS[
+            node.navigate("^.signatureAlgorithm.algorithm").pdu
+        ]
+        signature = node.pdu.asOctets()
+
+        if len(signature) <= alg.mldsa_signature_size:
+            problem = (
+                f"the signature is {len(signature)} octets, which leaves no traditional "
+                f"signature after the {alg.mldsa_signature_size}-octet ML-DSA signature"
+            )
+        else:
+            problem = self._traditional_signature_problem(
+                alg, signature[alg.mldsa_signature_size :]
+            )
+
+        if problem:
+            raise validation.ValidationFindingEncountered(
+                self.VALIDATION_COMPOSITE_MLDSA_SIGNATURE_INVALID,
+                f"{alg.name}: {problem}",
+            )
+
+
 class ObsoletePublicKeyAlgorithmValidator(validation.Validator):
     VALIDATION_IPD_ALGORITHM_PRESENT = validation.ValidationFinding(
         validation.ValidationFindingSeverity.ERROR,
