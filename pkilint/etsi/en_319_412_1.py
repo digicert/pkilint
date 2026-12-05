@@ -94,7 +94,7 @@ class LegalPersonOrganizationIdentifierValidator(
             organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES,
             VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
         ),
-        state_province=_STATE_PROVINCE_PROHIBITED,
+        state_province=(Rfc2119Word.MAY, None),
         reference=_REFERENCE_REQUIRED,
     )
 
@@ -129,11 +129,31 @@ class LegalPersonOrganizationIdentifierValidator(
         reference=_REFERENCE_REQUIRED,
     )
 
+    _EOR_SCHEME = organization_id.OrganizationIdentifierElementAllowance(
+        country_codes=(
+            organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES,
+            VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
+        ),
+        state_province=_STATE_PROVINCE_PROHIBITED,
+        reference=_REFERENCE_REQUIRED,
+    )
+
+    _EXC_SCHEME = organization_id.OrganizationIdentifierElementAllowance(
+        country_codes=(
+            organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES,
+            VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
+        ),
+        state_province=_STATE_PROVINCE_PROHIBITED,
+        reference=_REFERENCE_REQUIRED,
+    )
+
     _ELEMENT_ALLOWANCES = {
         "NTR": _NTR_SCHEME,
         "VAT": _VAT_SCHEME,
         "PSD": _PSD_SCHEME,
         "LEI": _LEI_SCHEME,
+        "EOR": _EOR_SCHEME,
+        "EXC": _EXC_SCHEME,
     }
 
     def __init__(self):

@@ -121,7 +121,6 @@ def test_invalid_orgid_format():
         "TEST",
         "TESTXG-1",
         "TSTXG-",
-        "NTRUS+VA-1",
     ]
 
     for value in values_under_test:
@@ -187,6 +186,8 @@ def test_vat_no_reference():
 def test_valid_ntr():
     values_under_test = [
         "NTRFR-1",
+        "NTRDE+HE-123456",
+        "NTRUS+CA-123456",
     ]
 
     for value in values_under_test:
@@ -197,13 +198,6 @@ def test_ntr_invalid_country():
     _expect_finding_for_orgid_value(
         "NTREL-1",
         LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
-    )
-
-
-def test_ntr_sp_present():
-    _expect_finding_for_orgid_value(
-        "NTRFR+PA-1",
-        LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_FORMAT,
     )
 
 
@@ -270,6 +264,66 @@ def test_lei_sp_present():
 def test_lei_no_reference():
     _expect_finding_for_orgid_value(
         "LEIXG",
+        LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_FORMAT,
+    )
+
+
+def test_valid_eor():
+    values_under_test = [
+        "EORFR-1",
+    ]
+
+    for value in values_under_test:
+        _expect_no_findings_for_orgid(value)
+
+
+def test_eor_invalid_country():
+    _expect_finding_for_orgid_value(
+        "EOREL-1",
+        LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
+    )
+
+
+def test_eor_sp_present():
+    _expect_finding_for_orgid_value(
+        "EORFR+PA-1",
+        LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_FORMAT,
+    )
+
+
+def test_eor_no_reference():
+    _expect_finding_for_orgid_value(
+        "EORFR",
+        LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_FORMAT,
+    )
+
+
+def test_valid_exc():
+    values_under_test = [
+        "EXCFR-1",
+    ]
+
+    for value in values_under_test:
+        _expect_no_findings_for_orgid(value)
+
+
+def test_exc_invalid_country():
+    _expect_finding_for_orgid_value(
+        "EXCEL-1",
+        LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
+    )
+
+
+def test_exc_sp_present():
+    _expect_finding_for_orgid_value(
+        "EXCFR+PA-1",
+        LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_FORMAT,
+    )
+
+
+def test_exc_no_reference():
+    _expect_finding_for_orgid_value(
+        "EXCFR",
         LegalPersonOrganizationIdentifierValidator.VALIDATION_INVALID_ORGANIZATION_ID_FORMAT,
     )
 
