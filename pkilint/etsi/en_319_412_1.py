@@ -258,6 +258,11 @@ class NaturalPersonIdentifierValidator(validation.Validator):
         "PNO",
         "TAX",
         "TIN",
+        "EID",
+    }
+
+    _TIN_COUNTRY_CODES = organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES | {
+        organization_id.COUNTRY_CODE_GREECE_TRADITIONAL
     }
 
     def __init__(self):
@@ -316,10 +321,13 @@ class NaturalPersonIdentifierValidator(validation.Validator):
                     )
                 )
 
-        if (
-            parsed.country
-            not in organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES
-        ):
+        allowed_countries = (
+            self._TIN_COUNTRY_CODES
+            if parsed.scheme == "TIN"
+            else organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES
+        )
+
+        if parsed.country not in allowed_countries:
             findings.append(
                 validation.ValidationFindingDescription(
                     self.VALIDATION_INVALID_NATURAL_PERSON_ID_COUNTRY,

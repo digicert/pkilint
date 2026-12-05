@@ -373,6 +373,8 @@ def test_valid_natural_person_values():
         "IDCFR-1",
         "PNOFR-1",
         "TINFR-1",
+        "TINEL-123456789",
+        "EIDFR-1",
     ]
 
     for value in values_under_test:
@@ -387,10 +389,17 @@ def test_deprecated_tax_value():
 
 
 def test_invalid_natural_person_id_country():
-    _expect_finding_for_natural_person_id_value(
+    values_under_test = [
         "PASXG-1",
-        NaturalPersonIdentifierValidator.VALIDATION_INVALID_NATURAL_PERSON_ID_COUNTRY,
-    )
+        "PASEL-1",
+        "EIDEL-1",
+    ]
+
+    for value in values_under_test:
+        _expect_finding_for_natural_person_id_value(
+            value,
+            NaturalPersonIdentifierValidator.VALIDATION_INVALID_NATURAL_PERSON_ID_COUNTRY,
+        )
 
 
 def test_natural_person_id_national_scheme():
