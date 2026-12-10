@@ -341,6 +341,7 @@ def create_spki_validator_container(additional_validators=None):
         validators=[
             certificate_key.CaPrehashPublicKeyValidator(),
             certificate_key.ObsoletePublicKeyAlgorithmValidator(),
+            certificate_key.CompositeMlDsaPublicKeyValidator(),
         ]
         + additional_validators,
         path="certificate.tbsCertificate.subjectPublicKeyInfo",
@@ -402,6 +403,7 @@ def create_pkix_certificate_validator_container(decoding_validators, validators)
         certificate_validator.CorrectVersionValidator(),
         pkix.CertificateSerialNumberValidator(),
         certificate_validator.SignatureAlgorithmMatchValidator(),
+        certificate_key.CompositeMlDsaSignatureValidator(),
         certificate_extension.SubjectKeyIdentifierPresenceValidator(),
         certificate_extension.AuthorityKeyIdentifierPresenceValidator(),
         certificate_extension.KeyUsagePresenceValidator(),
