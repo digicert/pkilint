@@ -668,14 +668,36 @@ class CompositeMlDsaPublicKeyValidator(validation.Validator):
 class CompositeMlDsaSignatureValidator(validation.Validator):
     """Validates the two components of a composite ML-DSA signature value (RFC 10073,
     section 4): the ML-DSA signature of the named parameter set, followed by the
-    traditional signature in the encoding the section requires. The signature is not
-    verified.
+    traditional signature in the encoding the section requires. For ECDSA, r and s
+    must also be in the range a valid signature has. The signature is not verified.
     """
 
     VALIDATION_COMPOSITE_MLDSA_SIGNATURE_INVALID = validation.ValidationFinding(
         validation.ValidationFindingSeverity.ERROR,
         "pkix.composite_mldsa_signature_invalid",
     )
+
+    # The order n of the base point of each curve RFC 10073 uses with ECDSA
+    # (SP 800-186, section 3.2.1; RFC 5639, section 3)
+    _EC_ORDERS = {
+        "P-256": 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551,
+        "P-384": int(
+            "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF"
+            "581A0DB248B0A77AECEC196ACCC52973",
+            16,
+        ),
+        "P-521": int(
+            "01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+            "FA51868783BF2F966B7FCC0148F709A5D03BB5C9B8899C47AEBB6FB71E91386409",
+            16,
+        ),
+        "brainpoolP256r1": 0xA9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A7,
+        "brainpoolP384r1": int(
+            "8CB91E82A3386D280F5D6F7E50E641DF152F7109ED5456B31F166E6CAC0425A7"
+            "CF3AB6AF6B7FC3103B883202E9046565",
+            16,
+        ),
+    }
 
     # RFC 8032, section 3: an EdDSA signature has 2 * b bits
     _EDDSA_SIGNATURE_SIZES = {
@@ -694,12 +716,25 @@ class CompositeMlDsaSignatureValidator(validation.Validator):
     def _traditional_signature_problem(self, alg, signature: bytes) -> Optional[str]:
         if alg.traditional is rfc10073.TraditionalAlgorithm.ECDSA:
             try:
-                _, rest = decode_der(signature, asn1Spec=rfc3279.ECDSA_Sig_Value())
+                ecdsa_sig_value, rest = decode_der(
+                    signature, asn1Spec=rfc3279.ECDSA_Sig_Value()
+                )
             except (ValueError, PyAsn1Error) as e:
                 return f"the traditional signature is not a DER-encoded Ecdsa-Sig-Value: {e}"
 
             if rest:
                 return f"{len(rest)} octet(s) follow the Ecdsa-Sig-Value"
+
+            # FIPS 186-5, section 6.4.2: r and s are integers in [1, n - 1]. A DER
+            # INTEGER may be zero, negative or larger than the order.
+            order = self._EC_ORDERS[alg.traditional_parameter]
+
+            for name in ("r", "s"):
+                if not 1 <= int(ecdsa_sig_value[name]) < order:
+                    return (
+                        f"the ECDSA signature's {name} is not an integer between 1 and "
+                        f"n - 1 for {alg.traditional_parameter} (FIPS 186-5, section 6.4.2)"
+                    )
 
             return None
 
