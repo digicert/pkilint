@@ -131,7 +131,7 @@ class LegalPersonOrganizationIdentifierValidator(
 
     _EOR_SCHEME = organization_id.OrganizationIdentifierElementAllowance(
         country_codes=(
-            organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES,
+            organization_id.ISO3166_1_COUNTRY_CODES,
             VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
         ),
         state_province=_STATE_PROVINCE_PROHIBITED,
@@ -140,7 +140,7 @@ class LegalPersonOrganizationIdentifierValidator(
 
     _EXC_SCHEME = organization_id.OrganizationIdentifierElementAllowance(
         country_codes=(
-            organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES,
+            organization_id.ISO3166_1_COUNTRY_CODES,
             VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
         ),
         state_province=_STATE_PROVINCE_PROHIBITED,
