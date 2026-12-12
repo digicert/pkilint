@@ -33,6 +33,7 @@ Jgm4n78e1ojrrKFDYY1DByfcvAkToQ==
 node_path,validator,severity,code,message
 certificate.tbsCertificate.subject.rdnSequence,OvSubscriberAttributeAllowanceValidator,WARNING,cabf.serverauth.ov.common_name_attribute_present,
 certificate.tbsCertificate.subject.rdnSequence.1.0,HTMLEntitiesValidator,ERROR,cabf.name.attribute_value_contains_html_entity,"Attribute value contains HTML entity: ""Braine-l&#039;Alleud"""
+certificate.tbsCertificate.subject.rdnSequence.1.0,PlaceNameStructuredDataValidator,ERROR,cabf.serverauth.place_name_contains_structured_data,"Place name attribute value contains structured data character: ""Braine-l&#039;Alleud"""
 certificate.tbsCertificate.extensions.1.extnValue.subjectKeyIdentifier,SubjectKeyIdentifierValidator,INFO,pkix.subject_key_identifier_method_1_identified,
 certificate.tbsCertificate.extensions.3.extnValue.keyUsage,SubscriberKeyUsageValidator,WARNING,cabf.serverauth.subscriber_rsa_digitalsignature_and_keyencipherment_present,
 certificate.tbsCertificate.extensions.5.extnValue.cRLDistributionPoints,CrlDpDistributionPointCountValidator,WARNING,cabf.serverauth.crldp_multiple_distributionpoints_present,
