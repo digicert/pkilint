@@ -1,10 +1,9 @@
-import datetime
+import base64
+from os import path
 
 import pytest
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
+from pyasn1.codec.der import decoder, encoder
+from pyasn1_alt_modules import rfc5280
 
 from pkilint import loader
 from pkilint.cabf import serverauth
@@ -15,31 +14,50 @@ _VALIDATOR_CLASS = serverauth_name.PlaceNameStructuredDataValidator
 
 _STRUCTURED_DATA = _VALIDATOR_CLASS.VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA.code
 
-_KEY = ec.generate_private_key(ec.SECP256R1())
+_CLEAN_CERT_PATH = path.join(
+    path.dirname(__file__),
+    "..",
+    "..",
+    "integration_certificate",
+    "tls_br",
+    "ov_final_certificate",
+    "clean.crttest",
+)
 
 
-def _lint(attributes):
-    name = x509.Name(
-        [x509.NameAttribute(NameOID.COUNTRY_NAME, "JP")]
-        + [x509.NameAttribute(oid, value) for oid, value in attributes]
-        + [x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Certs R Us")]
-    )
-    now = datetime.datetime(2024, 1, 1, tzinfo=datetime.timezone.utc)
+def _load_clean_certificate_der():
+    with open(_CLEAN_CERT_PATH, "r", encoding="utf-8") as f:
+        text = f.read()
 
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(_KEY.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now)
-        .not_valid_after(now + datetime.timedelta(days=90))
-        .sign(_KEY, hashes.SHA256())
+    pem = text[: text.index("-----END CERTIFICATE-----")]
+    b64 = "".join(
+        line for line in pem.splitlines() if line and not line.startswith("-----")
     )
 
-    doc = loader.RFC5280CertificateDocumentLoader().load_pem_document(
-        cert.public_bytes(serialization.Encoding.PEM).decode()
-    )
+    return base64.b64decode(b64)
+
+
+# Subject is O=Le Banque, L=Paris, ST=Paris, C=FR
+_CLEAN_CERT_DER = _load_clean_certificate_der()
+
+
+def _lint(replacements):
+    """Lint the clean OV certificate with some subject attribute values replaced."""
+    cert, _ = decoder.decode(_CLEAN_CERT_DER, asn1Spec=rfc5280.Certificate())
+
+    for rdn in cert["tbsCertificate"]["subject"]["rdnSequence"]:
+        for atv in rdn:
+            new_value = replacements.get(atv["type"])
+
+            if new_value is not None:
+                value = rfc5280.X520name()
+                value["utf8String"] = new_value
+                atv["value"] = encoder.encode(value)
+
+    b64 = base64.b64encode(encoder.encode(cert)).decode()
+    pem = f"-----BEGIN CERTIFICATE-----\n{b64}\n-----END CERTIFICATE-----\n"
+
+    doc = loader.RFC5280CertificateDocumentLoader().load_pem_document(pem)
 
     validator = certificate.create_pkix_certificate_validator_container(
         serverauth.create_decoding_validators(),
@@ -54,10 +72,17 @@ def _lint(attributes):
     ]
 
 
+_PLACE_NAME_OIDS = [rfc5280.id_at_stateOrProvinceName, rfc5280.id_at_localityName]
+
+
+def test_clean_certificate_passes():
+    assert _lint({}) == []
+
+
 @pytest.mark.parametrize("character", list('=:{};"|\\[]'))
-@pytest.mark.parametrize("oid", [NameOID.STATE_OR_PROVINCE_NAME, NameOID.LOCALITY_NAME])
+@pytest.mark.parametrize("oid", _PLACE_NAME_OIDS)
 def test_structured_data_character_flagged(oid, character):
-    assert _lint([(oid, f"Tokyo{character}JP")]) == [_STRUCTURED_DATA]
+    assert _lint({oid: f"Tokyo{character}JP"}) == [_STRUCTURED_DATA]
 
 
 @pytest.mark.parametrize(
@@ -73,28 +98,19 @@ def test_structured_data_character_flagged(oid, character):
         "東京都",
     ],
 )
-@pytest.mark.parametrize("oid", [NameOID.STATE_OR_PROVINCE_NAME, NameOID.LOCALITY_NAME])
+@pytest.mark.parametrize("oid", _PLACE_NAME_OIDS)
 def test_place_name_passes(oid, value):
-    assert _lint([(oid, value)]) == []
+    assert _lint({oid: value}) == []
 
 
 def test_each_attribute_reported_separately():
     assert _lint(
-        [
-            (NameOID.STATE_OR_PROVINCE_NAME, "Tokyo, C=JP"),
-            (NameOID.LOCALITY_NAME, '{"city": "Chiyoda"}'),
-        ]
+        {
+            rfc5280.id_at_stateOrProvinceName: "Tokyo, C=JP",
+            rfc5280.id_at_localityName: '{"city": "Chiyoda"}',
+        }
     ) == [_STRUCTURED_DATA, _STRUCTURED_DATA]
 
 
 def test_other_attributes_not_checked():
-    assert _lint([(NameOID.STATE_OR_PROVINCE_NAME, "Tokyo")]) == []
-    assert (
-        _lint(
-            [
-                (NameOID.STATE_OR_PROVINCE_NAME, "Tokyo"),
-                (NameOID.ORGANIZATIONAL_UNIT_NAME, "key=value"),
-            ]
-        )
-        == []
-    )
+    assert _lint({rfc5280.id_at_organizationName: "key=value"}) == []
