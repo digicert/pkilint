@@ -1018,7 +1018,7 @@ class DistributionPointCrlIssuerValidator(validation.Validator):
     def validate(self, node):
         crl_issuer = node.children.get("cRLIssuer")
         if crl_issuer is None:
-            return
+            return None
 
         cert_issuer_rdn_der = None
         for general_name_node in crl_issuer.children.values():
@@ -1051,3 +1051,5 @@ class DistributionPointCrlIssuerValidator(validation.Validator):
                     )
 
                 return validation.ValidationResult(self, node, findings)
+
+        return None

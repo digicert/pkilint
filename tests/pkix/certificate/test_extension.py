@@ -176,9 +176,7 @@ def _create_cert_with_crldp(issuer_cn: str, dp_pdu: rfc5280.DistributionPoint):
 
     ext_value_node = exts_node.navigate("0.extnValue")
     crldp_name = document.get_node_name_for_pdu(crldp)
-    crldp_node = document.PDUNode(
-        cert_root.document, crldp_name, crldp, ext_value_node
-    )
+    crldp_node = document.PDUNode(cert_root.document, crldp_name, crldp, ext_value_node)
     ext_value_node.children[crldp_name] = crldp_node
 
     return crldp_node.children["0"]
