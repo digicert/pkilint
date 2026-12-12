@@ -132,3 +132,154 @@ def test_issuer_alt_name_critical():
         e.value.finding
         == certificate_extension.IssuerAlternativeNameCriticalityValidator.VALIDATION_ISSUER_ALT_NAME_CRITICAL
     )
+
+
+def _create_rdn_sequence(cn: str) -> rfc5280.RDNSequence:
+    atv = rfc5280.AttributeTypeAndValue()
+    atv["type"] = rfc5280.id_at_commonName
+    atv["value"] = encode(rfc5280.X520CommonName()["utf8String"].clone(cn))
+
+    rdn = rfc5280.RelativeDistinguishedName()
+    rdn[0] = atv
+
+    rdn_seq = rfc5280.RDNSequence()
+    rdn_seq[0] = rdn
+    return rdn_seq
+
+
+def _create_cert_with_crldp(issuer_cn: str, dp_pdu: rfc5280.DistributionPoint):
+    crldp = rfc5280.CRLDistributionPoints()
+    crldp[0] = dp_pdu
+
+    ext = rfc5280.Extension()
+    ext["extnID"] = rfc5280.id_ce_cRLDistributionPoints
+    ext["critical"] = False
+    ext["extnValue"] = encode(crldp)
+
+    exts = rfc5280.Extensions()
+    exts[0] = ext
+
+    issuer = rfc5280.Name()
+    issuer["rdnSequence"] = _create_rdn_sequence(issuer_cn)
+
+    cert_root = util.create_document(rfc5280.Certificate())
+    tbs_node = document.PDUNode(
+        cert_root.document, "tbsCertificate", rfc5280.TBSCertificate(), cert_root
+    )
+    cert_root.children["tbsCertificate"] = tbs_node
+
+    issuer_node = document.PDUNode(cert_root.document, "issuer", issuer, tbs_node)
+    tbs_node.children["issuer"] = issuer_node
+
+    exts_node = document.PDUNode(cert_root.document, "extensions", exts, tbs_node)
+    tbs_node.children["extensions"] = exts_node
+
+    ext_value_node = exts_node.navigate("0.extnValue")
+    crldp_name = document.get_node_name_for_pdu(crldp)
+    crldp_node = document.PDUNode(
+        cert_root.document, crldp_name, crldp, ext_value_node
+    )
+    ext_value_node.children[crldp_name] = crldp_node
+
+    return crldp_node.children["0"]
+
+
+def test_crldp_crl_issuer_matches_cert_issuer_with_dp():
+    dp = rfc5280.DistributionPoint()
+    dp_gn = rfc5280.GeneralName()
+    dp_gn["uniformResourceIdentifier"] = "http://crl.example.com/ca.crl"
+    dp["distributionPoint"]["fullName"][0] = dp_gn
+
+    gn = rfc5280.GeneralName()
+    gn["directoryName"]["rdnSequence"] = _create_rdn_sequence("Atos TrustedRoot 2011")
+    dp["cRLIssuer"][0] = gn
+
+    dp_node = _create_cert_with_crldp("Atos TrustedRoot 2011", dp)
+    validator = certificate_extension.DistributionPointCrlIssuerValidator()
+
+    assert validator.match(dp_node)
+
+    result = validator.validate(dp_node)
+    findings = [fd.finding for fd in result.finding_descriptions]
+    assert findings == [validator.VALIDATION_CRL_ISSUER_SAME_AS_CERT_ISSUER]
+
+
+def test_crldp_crl_issuer_matches_cert_issuer_missing_dp():
+    dp = rfc5280.DistributionPoint()
+    gn = rfc5280.GeneralName()
+    gn["directoryName"]["rdnSequence"] = _create_rdn_sequence("Atos TrustedRoot 2011")
+    dp["cRLIssuer"][0] = gn
+
+    dp_node = _create_cert_with_crldp("Atos TrustedRoot 2011", dp)
+    validator = certificate_extension.DistributionPointCrlIssuerValidator()
+
+    assert validator.match(dp_node)
+
+    result = validator.validate(dp_node)
+    findings = [fd.finding for fd in result.finding_descriptions]
+    assert findings == [
+        validator.VALIDATION_CRL_ISSUER_SAME_AS_CERT_ISSUER,
+        validator.VALIDATION_MISSING_DISTRIBUTION_POINT,
+    ]
+
+
+def test_crldp_crl_issuer_matches_cert_issuer_second_general_name():
+    dp = rfc5280.DistributionPoint()
+    dp_gn = rfc5280.GeneralName()
+    dp_gn["uniformResourceIdentifier"] = "http://crl.example.com/ca.crl"
+    dp["distributionPoint"]["fullName"][0] = dp_gn
+
+    gn0 = rfc5280.GeneralName()
+    gn0["directoryName"]["rdnSequence"] = _create_rdn_sequence("Other CRL Issuer")
+    gn1 = rfc5280.GeneralName()
+    gn1["directoryName"]["rdnSequence"] = _create_rdn_sequence("Atos TrustedRoot 2011")
+    dp["cRLIssuer"][0] = gn0
+    dp["cRLIssuer"][1] = gn1
+
+    dp_node = _create_cert_with_crldp("Atos TrustedRoot 2011", dp)
+    validator = certificate_extension.DistributionPointCrlIssuerValidator()
+
+    assert validator.match(dp_node)
+
+    result = validator.validate(dp_node)
+    findings = [fd.finding for fd in result.finding_descriptions]
+    assert findings == [validator.VALIDATION_CRL_ISSUER_SAME_AS_CERT_ISSUER]
+
+
+def test_crldp_crl_issuer_differs_from_cert_issuer():
+    dp = rfc5280.DistributionPoint()
+    gn = rfc5280.GeneralName()
+    gn["directoryName"]["rdnSequence"] = _create_rdn_sequence("Indirect CRL Issuer")
+    dp["cRLIssuer"][0] = gn
+
+    dp_node = _create_cert_with_crldp("Atos TrustedRoot 2011", dp)
+    validator = certificate_extension.DistributionPointCrlIssuerValidator()
+
+    assert validator.match(dp_node)
+    assert validator.validate(dp_node) is None
+
+
+def test_crldp_crl_issuer_non_directory_name():
+    dp = rfc5280.DistributionPoint()
+    gn = rfc5280.GeneralName()
+    gn["dNSName"] = "crl.example.com"
+    dp["cRLIssuer"][0] = gn
+
+    dp_node = _create_cert_with_crldp("Atos TrustedRoot 2011", dp)
+    validator = certificate_extension.DistributionPointCrlIssuerValidator()
+
+    assert validator.match(dp_node)
+    assert validator.validate(dp_node) is None
+
+
+def test_crldp_no_crl_issuer():
+    dp = rfc5280.DistributionPoint()
+    gn = rfc5280.GeneralName()
+    gn["uniformResourceIdentifier"] = "http://crl.example.com/ca.crl"
+    dp["distributionPoint"]["fullName"][0] = gn
+
+    dp_node = _create_cert_with_crldp("Atos TrustedRoot 2011", dp)
+    validator = certificate_extension.DistributionPointCrlIssuerValidator()
+
+    assert validator.match(dp_node)
+    assert validator.validate(dp_node) is None
