@@ -94,7 +94,7 @@ class LegalPersonOrganizationIdentifierValidator(
             organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES,
             VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
         ),
-        state_province=_STATE_PROVINCE_PROHIBITED,
+        state_province=(Rfc2119Word.MAY, None),
         reference=_REFERENCE_REQUIRED,
     )
 
@@ -129,11 +129,31 @@ class LegalPersonOrganizationIdentifierValidator(
         reference=_REFERENCE_REQUIRED,
     )
 
+    _EOR_SCHEME = organization_id.OrganizationIdentifierElementAllowance(
+        country_codes=(
+            organization_id.ISO3166_1_COUNTRY_CODES,
+            VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
+        ),
+        state_province=_STATE_PROVINCE_PROHIBITED,
+        reference=_REFERENCE_REQUIRED,
+    )
+
+    _EXC_SCHEME = organization_id.OrganizationIdentifierElementAllowance(
+        country_codes=(
+            organization_id.ISO3166_1_COUNTRY_CODES,
+            VALIDATION_INVALID_ORGANIZATION_ID_COUNTRY,
+        ),
+        state_province=_STATE_PROVINCE_PROHIBITED,
+        reference=_REFERENCE_REQUIRED,
+    )
+
     _ELEMENT_ALLOWANCES = {
         "NTR": _NTR_SCHEME,
         "VAT": _VAT_SCHEME,
         "PSD": _PSD_SCHEME,
         "LEI": _LEI_SCHEME,
+        "EOR": _EOR_SCHEME,
+        "EXC": _EXC_SCHEME,
     }
 
     def __init__(self):
@@ -258,6 +278,11 @@ class NaturalPersonIdentifierValidator(validation.Validator):
         "PNO",
         "TAX",
         "TIN",
+        "EID",
+    }
+
+    _TIN_COUNTRY_CODES = organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES | {
+        organization_id.COUNTRY_CODE_GREECE_TRADITIONAL
     }
 
     def __init__(self):
@@ -316,10 +341,13 @@ class NaturalPersonIdentifierValidator(validation.Validator):
                     )
                 )
 
-        if (
-            parsed.country
-            not in organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES
-        ):
+        allowed_countries = (
+            self._TIN_COUNTRY_CODES
+            if parsed.scheme == "TIN"
+            else organization_id.ISO3166_1_WITH_TRANSNATIONAL_COUNTRY_CODES
+        )
+
+        if parsed.country not in allowed_countries:
             findings.append(
                 validation.ValidationFindingDescription(
                     self.VALIDATION_INVALID_NATURAL_PERSON_ID_COUNTRY,
