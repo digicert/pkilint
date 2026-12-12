@@ -9,7 +9,7 @@ from pkilint import validation
 from pkilint.cabf.asn1 import ev_guidelines
 from pkilint.cabf.cabf_name import ValidCountryCodeValidatorBase
 from pkilint.cabf.serverauth import serverauth_constants
-from pkilint.itu import x520_name
+from pkilint.itu import x520_name, asn1_util
 from pkilint.pkix import name, general_name
 
 
@@ -84,6 +84,45 @@ class X520NameAttributeValueLengthValidator(validation.Validator):
             raise validation.ValidationFindingEncountered(
                 self._validations[0],
                 f'Attribute value exceeds maximum length of {self._MAX_NAME_LENGTH_CHARS}: "{value}"',
+            )
+
+
+class PlaceNameStructuredDataValidator(validation.Validator):
+    """Validates that stateOrProvinceName and localityName values do not contain characters used to
+    delimit structured data, such as key-value pairs or JSON. As per BR 7.1.4.2, these attributes contain
+    the Subject's state or province and locality information verified under BR 3.2.2.1, which are plain
+    place names."""
+
+    VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "cabf.serverauth.place_name_contains_structured_data",
+    )
+
+    _ENFORCED_ATTRIBUTE_TYPE_OIDS = {
+        rfc5280.id_at_stateOrProvinceName,
+        rfc5280.id_at_localityName,
+    }
+
+    _STRUCTURED_DATA_CHARACTERS_REGEX = re.compile(r'[=:{};"|\\\[\]]')
+
+    def __init__(self):
+        super().__init__(
+            validations=[self.VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA],
+            pdu_class=rfc5280.AttributeTypeAndValue,
+            predicate=lambda n: n.navigate("type").pdu
+            in self._ENFORCED_ATTRIBUTE_TYPE_OIDS,
+        )
+
+    def validate(self, node):
+        value_str = asn1_util.get_string_value_from_attribute_node(node)
+
+        if value_str is None:
+            return
+
+        if self._STRUCTURED_DATA_CHARACTERS_REGEX.search(value_str):
+            raise validation.ValidationFindingEncountered(
+                self.VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA,
+                f'Place name attribute value contains structured data character: "{value_str}"',
             )
 
 
