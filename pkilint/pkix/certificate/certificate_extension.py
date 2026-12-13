@@ -979,3 +979,45 @@ class ExtendedKeyUsageCriticalityValidator(validation.Validator):
                 raise validation.ValidationFindingEncountered(
                     self.VALIDATION_EXTENDED_KEY_USAGE_EXTENSION_WITH_TIMESTAMPING_NOT_CRITICAL
                 )
+
+
+class PolicyConstraintsCriticalityValidator(ExtensionCriticalityValidator):
+    VALIDATION_POLICY_CONSTRAINTS_NOT_CRITICAL = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.policy_constraints_extension_not_critical",
+    )
+
+    def __init__(self):
+        super().__init__(
+            type_oid=rfc5280.id_ce_policyConstraints,
+            is_critical=True,
+            validation=self.VALIDATION_POLICY_CONSTRAINTS_NOT_CRITICAL,
+        )
+
+
+class InhibitAnyPolicyCriticalityValidator(ExtensionCriticalityValidator):
+    VALIDATION_INHIBIT_ANYPOLICY_NOT_CRITICAL = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.inhibit_anypolicy_extension_not_critical",
+    )
+
+    def __init__(self):
+        super().__init__(
+            type_oid=rfc5280.id_ce_inhibitAnyPolicy,
+            is_critical=True,
+            validation=self.VALIDATION_INHIBIT_ANYPOLICY_NOT_CRITICAL,
+        )
+
+
+class FreshestCrlCriticalityValidator(ExtensionCriticalityValidator):
+    VALIDATION_FRESHEST_CRL_CRITICAL = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.freshest_crl_extension_critical",
+    )
+
+    def __init__(self):
+        super().__init__(
+            type_oid=rfc5280.id_ce_freshestCRL,
+            is_critical=False,
+            validation=self.VALIDATION_FRESHEST_CRL_CRITICAL,
+        )
