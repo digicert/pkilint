@@ -281,3 +281,63 @@ def test_crldp_no_crl_issuer():
 
     assert validator.match(dp_node)
     assert validator.validate(dp_node) is None
+
+
+@pytest.mark.parametrize(
+    "ext_oid,critical,validator,expected_finding",
+    [
+        (
+            rfc5280.id_ce_policyConstraints,
+            False,
+            certificate_extension.PolicyConstraintsCriticalityValidator(),
+            certificate_extension.PolicyConstraintsCriticalityValidator.VALIDATION_POLICY_CONSTRAINTS_NOT_CRITICAL,
+        ),
+        (
+            rfc5280.id_ce_policyConstraints,
+            True,
+            certificate_extension.PolicyConstraintsCriticalityValidator(),
+            None,
+        ),
+        (
+            rfc5280.id_ce_inhibitAnyPolicy,
+            False,
+            certificate_extension.InhibitAnyPolicyCriticalityValidator(),
+            certificate_extension.InhibitAnyPolicyCriticalityValidator.VALIDATION_INHIBIT_ANYPOLICY_NOT_CRITICAL,
+        ),
+        (
+            rfc5280.id_ce_inhibitAnyPolicy,
+            True,
+            certificate_extension.InhibitAnyPolicyCriticalityValidator(),
+            None,
+        ),
+        (
+            rfc5280.id_ce_freshestCRL,
+            True,
+            certificate_extension.FreshestCrlCriticalityValidator(),
+            certificate_extension.FreshestCrlCriticalityValidator.VALIDATION_FRESHEST_CRL_CRITICAL,
+        ),
+        (
+            rfc5280.id_ce_freshestCRL,
+            False,
+            certificate_extension.FreshestCrlCriticalityValidator(),
+            None,
+        ),
+    ],
+)
+def test_extension_criticality(ext_oid, critical, validator, expected_finding):
+    ext = rfc5280.Extension()
+    ext["extnID"] = ext_oid
+    ext["critical"] = critical
+    ext["extnValue"] = b""
+
+    ext_node = document.PDUNode(None, "ext", ext, None)
+
+    assert validator.match(ext_node)
+
+    if expected_finding is not None:
+        with pytest.raises(validation.ValidationFindingEncountered) as e:
+            validator.validate(ext_node)
+
+        assert e.value.finding == expected_finding
+    else:
+        validator.validate(ext_node)
