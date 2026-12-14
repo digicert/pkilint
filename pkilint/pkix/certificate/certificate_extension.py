@@ -2,6 +2,7 @@ from typing import NamedTuple, Set
 
 import unicodedata
 from cryptography import exceptions
+from pyasn1.codec.der.encoder import encode
 from pyasn1.type.univ import ObjectIdentifier
 from pyasn1_alt_modules import rfc5280, rfc4262, rfc6962, rfc3739
 
@@ -979,6 +980,79 @@ class ExtendedKeyUsageCriticalityValidator(validation.Validator):
                 raise validation.ValidationFindingEncountered(
                     self.VALIDATION_EXTENDED_KEY_USAGE_EXTENSION_WITH_TIMESTAMPING_NOT_CRITICAL
                 )
+
+
+class DistributionPointCrlIssuerValidator(validation.Validator):
+    """RFC 5280, section 4.2.1.13:
+    If the certificate issuer is also the CRL issuer, then conforming
+    CAs MUST omit the cRLIssuer field and MUST include the
+    distributionPoint field.
+
+    Note: Without the issuing chain or CRL, this validator checks whether
+    any directoryName in cRLIssuer has the same DER-encoded RDNSequence as
+    tbsCertificate.issuer. DER equality avoids false positives from encoding
+    differences, though equivalent DNs with different ASN.1 encodings will
+    not be detected, and DN equality alone does not prove CA identity if two
+    distinct CAs share a distinguished name.
+    """
+
+    VALIDATION_CRL_ISSUER_SAME_AS_CERT_ISSUER = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.crldp_crl_issuer_matches_certificate_issuer",
+    )
+
+    VALIDATION_MISSING_DISTRIBUTION_POINT = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.crldp_missing_distribution_point_for_same_crl_issuer",
+    )
+
+    def __init__(self):
+        super().__init__(
+            validations=[
+                self.VALIDATION_CRL_ISSUER_SAME_AS_CERT_ISSUER,
+                self.VALIDATION_MISSING_DISTRIBUTION_POINT,
+            ],
+            pdu_class=rfc5280.DistributionPoint,
+        )
+
+    def validate(self, node):
+        crl_issuer = node.children.get("cRLIssuer")
+        if crl_issuer is None:
+            return None
+
+        cert_issuer_rdn_der = None
+        for general_name_node in crl_issuer.children.values():
+            dir_name_node = general_name_node.children.get("directoryName")
+            if dir_name_node is None:
+                continue
+
+            rdn_seq_node = dir_name_node.children.get("rdnSequence")
+            if rdn_seq_node is None:
+                continue
+
+            if cert_issuer_rdn_der is None:
+                cert_issuer_rdn_node = node.navigate(
+                    ":certificate.tbsCertificate.issuer.rdnSequence"
+                )
+                cert_issuer_rdn_der = encode(cert_issuer_rdn_node.pdu)
+
+            if encode(rdn_seq_node.pdu) == cert_issuer_rdn_der:
+                findings = [
+                    validation.ValidationFindingDescription(
+                        self.VALIDATION_CRL_ISSUER_SAME_AS_CERT_ISSUER, None
+                    )
+                ]
+
+                if "distributionPoint" not in node.children:
+                    findings.append(
+                        validation.ValidationFindingDescription(
+                            self.VALIDATION_MISSING_DISTRIBUTION_POINT, None
+                        )
+                    )
+
+                return validation.ValidationResult(self, node, findings)
+
+        return None
 
 
 class PolicyConstraintsCriticalityValidator(ExtensionCriticalityValidator):

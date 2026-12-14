@@ -376,6 +376,7 @@ def create_extensions_validator_container(additional_validators=None):
             certificate_extension.SubjectDirectoryAttributesCriticalityValidator(),
             certificate_extension.SmimeCapabilitiesCriticalityValidator(),
             extension.DistributionPointValidator(),
+            certificate_extension.DistributionPointCrlIssuerValidator(),
             certificate_extension.CtPrecertPoisonCriticalityValidator(),
             certificate_extension.CtPrecertPoisonSctListMutuallyExclusiveExtensionsValidator(),
             certificate_transparency.SctListElementCountValidator(),
