@@ -5,6 +5,7 @@ from pyasn1.type import univ
 from pyasn1_alt_modules import rfc4055, rfc5280, rfc5480, rfc8410
 
 from pkilint import validation, document
+from pkilint.ietf.asn1 import rfc10073
 from pkilint.nist.asn1 import fips_204, fips_205
 
 SIGNATURE_ALGORITHM_IDENTIFIER_MAPPINGS = {
@@ -39,6 +40,7 @@ SIGNATURE_ALGORITHM_IDENTIFIER_MAPPINGS = {
     },
     **fips_204.ALGORITHM_OID_TO_PARAMETER_MAPPINGS,
     **fips_205.ALGORITHM_OID_TO_PARAMETER_MAPPINGS,
+    **rfc10073.ALGORITHM_OID_TO_PARAMETER_MAPPINGS,
     rfc4055.id_RSASSA_PSS: rfc4055.RSASSA_PSS_params(),
 }
 
