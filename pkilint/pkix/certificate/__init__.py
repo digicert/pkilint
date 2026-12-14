@@ -385,6 +385,9 @@ def create_extensions_validator_container(additional_validators=None):
             certificate_extension.ProhibitedQualifiedStatementValidator(),
             certificate_extension.IssuerAlternativeNameCriticalityValidator(),
             certificate_extension.ExtendedKeyUsageCriticalityValidator(),
+            certificate_extension.PolicyConstraintsCriticalityValidator(),
+            certificate_extension.InhibitAnyPolicyCriticalityValidator(),
+            certificate_extension.FreshestCrlCriticalityValidator(),
         ]
         + additional_validators,
         path="certificate.tbsCertificate.extensions",
