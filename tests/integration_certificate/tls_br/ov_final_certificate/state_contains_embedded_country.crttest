@@ -39,4 +39,4 @@ k5NZTCZkXpOaUjkNSs4=
 -----END CERTIFICATE-----
 
 node_path,validator,severity,code,message
-certificate.tbsCertificate.subject.rdnSequence.1.0,PlaceNameStructuredDataValidator,ERROR,cabf.serverauth.place_name_contains_structured_data,"Place name attribute value contains structured data character: ""Tokyo, C=JP"""
+certificate.tbsCertificate.subject.rdnSequence.1.0,PlaceNameStructuredDataValidator,ERROR,cabf.name.place_name_contains_structured_data,"Place name attribute value contains structured data character: ""Tokyo, C=JP"""

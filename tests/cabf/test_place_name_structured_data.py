@@ -6,17 +6,15 @@ from pyasn1.codec.der import decoder, encoder
 from pyasn1_alt_modules import rfc5280
 
 from pkilint import loader
-from pkilint.cabf import serverauth
-from pkilint.cabf.serverauth import serverauth_name
+from pkilint.cabf import cabf_name, serverauth
 from pkilint.pkix import certificate
 
-_VALIDATOR_CLASS = serverauth_name.PlaceNameStructuredDataValidator
+_VALIDATOR_CLASS = cabf_name.PlaceNameStructuredDataValidator
 
 _STRUCTURED_DATA = _VALIDATOR_CLASS.VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA.code
 
 _CLEAN_CERT_PATH = path.join(
     path.dirname(__file__),
-    "..",
     "..",
     "integration_certificate",
     "tls_br",
@@ -101,6 +99,24 @@ def test_structured_data_character_flagged(oid, character):
 @pytest.mark.parametrize("oid", _PLACE_NAME_OIDS)
 def test_place_name_passes(oid, value):
     assert _lint({oid: value}) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["Braine-l&#039;Alleud", "Braine-l&#x27;Alleud", "Tyne &amp; Wear"],
+)
+@pytest.mark.parametrize("oid", _PLACE_NAME_OIDS)
+def test_html_entity_delimiters_not_flagged(oid, value):
+    assert _lint({oid: value}) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["C&#61;JP", "&quot;Tokyo&quot;", "Braine-l&#039;Alleud; C=BE"],
+)
+@pytest.mark.parametrize("oid", _PLACE_NAME_OIDS)
+def test_structured_data_with_html_entity_flagged(oid, value):
+    assert _lint({oid: value}) == [_STRUCTURED_DATA]
 
 
 def test_each_attribute_reported_separately():

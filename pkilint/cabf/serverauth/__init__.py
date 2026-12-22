@@ -179,7 +179,6 @@ def create_subject_name_validators() -> List[validation.Validator]:
         serverauth_name.AttributeOrderEncodingValidator(),
         serverauth_name.AttributeValueDirectoryStringValidator(),
         serverauth_name.X520NameAttributeValueLengthValidator(),
-        serverauth_name.PlaceNameStructuredDataValidator(),
         serverauth_name.DomainComponentAttributeValueLengthValidator(),
         serverauth_name.ValidJurisdictionCountryValidator(),
         cabf_name.ValidCountryValidator(),
@@ -188,6 +187,7 @@ def create_subject_name_validators() -> List[validation.Validator]:
         serverauth_name.ServerauthRelativeDistinguishedNameContainsOneElementValidator(),
         cabf_name.SignificantAttributeValueValidator(),
         cabf_name.HTMLEntitiesValidator(),
+        cabf_name.PlaceNameStructuredDataValidator(),
     ]
 
 

@@ -1,4 +1,5 @@
 import html
+import re
 import typing
 
 import unicodedata
@@ -319,4 +320,45 @@ class HTMLEntitiesValidator(validation.Validator):
             raise validation.ValidationFindingEncountered(
                 self.VALIDATION_ATTRIBUTE_VALUE_CONTAINS_HTML_ENTITY,
                 f'Attribute value contains HTML entity: "{value_str}"',
+            )
+
+
+class PlaceNameStructuredDataValidator(validation.Validator):
+    """Validates that stateOrProvinceName and localityName values do not contain characters used to
+    delimit structured data, such as key-value pairs or JSON. These attributes contain the Subject's
+    verified state or province and locality information, which are plain place names.
+
+    HTML entities are unescaped before checking so that the delimiters of the entity itself are not
+    flagged, as HTMLEntitiesValidator reports those."""
+
+    VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "cabf.name.place_name_contains_structured_data",
+    )
+
+    _ENFORCED_ATTRIBUTE_TYPE_OIDS = {
+        rfc5280.id_at_stateOrProvinceName,
+        rfc5280.id_at_localityName,
+    }
+
+    _STRUCTURED_DATA_CHARACTERS_REGEX = re.compile(r'[=:{};"|\\\[\]]')
+
+    def __init__(self):
+        super().__init__(
+            validations=[self.VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA],
+            pdu_class=rfc5280.AttributeTypeAndValue,
+            predicate=lambda n: n.navigate("type").pdu
+            in self._ENFORCED_ATTRIBUTE_TYPE_OIDS,
+        )
+
+    def validate(self, node):
+        value_str = asn1_util.get_string_value_from_attribute_node(node)
+
+        if value_str is None:
+            return
+
+        if self._STRUCTURED_DATA_CHARACTERS_REGEX.search(html.unescape(value_str)):
+            raise validation.ValidationFindingEncountered(
+                self.VALIDATION_PLACE_NAME_CONTAINS_STRUCTURED_DATA,
+                f'Place name attribute value contains structured data character: "{value_str}"',
             )

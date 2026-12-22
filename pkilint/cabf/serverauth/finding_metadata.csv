@@ -29,6 +29,7 @@ ERROR,cabf.invalid_subject_organization_identifier_registration_scheme,Unrecogni
 ERROR,cabf.invalid_subject_organization_identifier_state_province_for_scheme,A state/province has been specified in the subject organizationIdentifier where the Registration Scheme does not permit one.
 ERROR,cabf.invalid_subject_organization_identifier_state_province_format,The specified state/province value does not follow the ISO 3166-2 format.
 ERROR,cabf.name.attribute_value_contains_html_entity,"""BR 7.1.4.2.2: validates that attribute values do not contain HTML entities."""
+ERROR,cabf.name.place_name_contains_structured_data,"Validates that stateOrProvinceName and localityName values do not contain characters used to delimit structured data, such as key-value pairs or JSON. As per BR 7.1.4.2, these attributes contain the Subject's state or province and locality information verified under BR 3.2.2.1, which are plain place names."
 ERROR,cabf.rsa_exponent_prohibited_value,"""For RSA key pairs: the CA SHALL confirm that the value of the public exponent is an odd number equal to 3 or more."""
 ERROR,cabf.rsa_modulus_invalid_length,"""For RSA key pairs the CA SHALL: Ensure that the modulus size, when encoded, is at least 2048 bits; and Ensure that the modulus size, in bits, is evenly divisible by 8"""
 ERROR,cabf.serverauth.aia_duplicate_location,"Validates that all URI locations in the AIA extension are unique, as per BR 7.1.2.10.3, 7.1.2.7.7, and 7.1.2.8.3."
@@ -151,7 +152,6 @@ ERROR,cabf.serverauth.ov.given_name_attribute_present,Validates that the content
 ERROR,cabf.serverauth.ov.organization_name_attribute_absent,Validates that the content of the subject field conforms with BR 7.1.7.4.: A required element is absent
 ERROR,cabf.serverauth.ov.organizational_unit_name_attribute_present,Validates that the content of the subject field conforms with BR 7.1.7.4.: A prohibited element is present
 ERROR,cabf.serverauth.ov.surname_attribute_present,Validates that the content of the subject field conforms with BR 7.1.7.4.: A prohibited element is present
-ERROR,cabf.serverauth.place_name_contains_structured_data,"Validates that stateOrProvinceName and localityName values do not contain characters used to delimit structured data, such as key-value pairs or JSON. As per BR 7.1.4.2, these attributes contain the Subject's state or province and locality information verified under BR 3.2.2.1, which are plain place names."
 ERROR,cabf.serverauth.prohibited_certificate_policy_qualifier_type,"Validates that the inclusion of policy qualifiers is in conformance with BR 7.1.2.3.2, 7.1.2.10.5, and 7.1.2.7.9."
 ERROR,cabf.serverauth.prohibited_duplicate_attribute_type,Validates that only specified attributes may appear multiple times as per BR 7.1.2.3 and 7.1.2.7.4.
 ERROR,cabf.serverauth.prohibited_san_type,Validates that the types of GeneralNames included in the SAN extension conform to BR 7.1.2.7.12.
