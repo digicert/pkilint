@@ -545,8 +545,8 @@ class ObsoletePublicKeyAlgorithmValidator(validation.Validator):
 
     _IPD_ALG_OIDS = {
         univ.ObjectIdentifier("1.3.6.1.4.1.2.267.12.4.4"),  # ML-DSA-44-ipd
-        univ.ObjectIdentifier("1.1.4.1.2.267.12.6.5"),  # ML-DSA-65-ipd
-        univ.ObjectIdentifier("1.1.4.1.2.267.12.8.7"),  # ML-DSA-87-ipd
+        univ.ObjectIdentifier("1.3.6.1.4.1.2.267.12.6.5"),  # ML-DSA-65-ipd
+        univ.ObjectIdentifier("1.3.6.1.4.1.2.267.12.8.7"),  # ML-DSA-87-ipd
         univ.ObjectIdentifier("1.3.9999.6.4.16"),  # SLH-DSA-SHA2-128s-ipd
         univ.ObjectIdentifier("1.3.9999.6.7.16"),  # SLH-DSA-SHAKE-128s-ipd
         univ.ObjectIdentifier("1.3.9999.6.4.13"),  # SLH-DSA-SHA2-128f-ipd
