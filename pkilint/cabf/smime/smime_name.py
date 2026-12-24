@@ -407,6 +407,7 @@ def create_subscriber_certificate_subject_validator_container(
         cabf_name.RelativeDistinguishedNameContainsOneElementValidator(),
         cabf_name.SignificantAttributeValueValidator(),
         cabf_name.HTMLEntitiesValidator(),
+        cabf_name.PlaceNameStructuredDataValidator(),
     ]
 
     return certificate.create_subject_validator_container(

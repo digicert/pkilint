@@ -187,6 +187,7 @@ def create_subject_name_validators() -> List[validation.Validator]:
         serverauth_name.ServerauthRelativeDistinguishedNameContainsOneElementValidator(),
         cabf_name.SignificantAttributeValueValidator(),
         cabf_name.HTMLEntitiesValidator(),
+        cabf_name.PlaceNameStructuredDataValidator(),
     ]
 
 
