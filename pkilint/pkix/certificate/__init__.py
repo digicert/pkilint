@@ -164,7 +164,8 @@ class RFC5280Certificate(Document):
             return False
 
         try:
-            self.is_signed_with_key(public_key)
+            is_self_signed = self.is_signed_with_key(public_key)
+            return is_self_signed
 
         # gracefully handle unsupported signature algorithms
         except exceptions.UnsupportedAlgorithm:
