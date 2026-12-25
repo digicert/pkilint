@@ -706,7 +706,7 @@ class AllowedAiaUriSchemeValidator(validation.Validator):
             ],
             pdu_class=rfc5280.AccessDescription,
             predicate=lambda n: n.parent is not None
-            and isinstance(n.parent, rfc5280.AuthorityInfoAccessSyntax),
+            and isinstance(n.parent.pdu, rfc5280.AuthorityInfoAccessSyntax),
         )
 
         self._generation = generation
