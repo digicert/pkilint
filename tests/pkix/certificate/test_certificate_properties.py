@@ -1,4 +1,5 @@
-from pkilint import loader, pkix
+from pkilint import loader, pkix, validation
+from pkilint.pkix import certificate
 
 _BAD_VALIDITY_TIMES_CERT_PEM = """-----BEGIN CERTIFICATE-----
 MIIFwjCCA6qgAwIBAgIUH/nOhctN2lspZ2LasyeIMEixJzEwDQYJKoZIhvcNAQEL
@@ -83,3 +84,57 @@ def test_bad_bc_encoding():
     cert = loader.load_pem_certificate(_BAD_BC_ENCODING_CERT_PEM)
 
     assert not cert.is_ca
+
+
+_SELF_SIGNED_CERT_PEM = """-----BEGIN CERTIFICATE-----
+MIIE1jCCAz6gAwIBAgIBATANBgkqhkiG9w0BAQsFADBCMREwDwYDVQQDEwhTbWlt
+ZSBDQTELMAkGA1UECxMCQ0ExEzARBgNVBAoTCkV4YW1wbGUgQ28xCzAJBgNVBAYT
+AlVTMB4XDTI2MTIyNTA0MzYxNVoXDTI3MTIyNTA0MzYxNVowQjERMA8GA1UEAxMI
+U21pbWUgQ0ExCzAJBgNVBAsTAkNBMRMwEQYDVQQKEwpFeGFtcGxlIENvMQswCQYD
+VQQGEwJVUzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAOh/eRbsD6Mo
+/8wVij5OB3/UNEWFS9OMiiUsOrvyCfp9YziQ2BCdmZHtUw40uZm6ROOqdl5INfJ0
+u/6ANfvByPVWpXHyBV0JNu3CcwZyWdLIXJvir1Xm+qMzXevMlBk1laYaJx2/XhxH
+b5o9FXEXSuzfPB1UR76IRjvy7XcKWNyx1XHifIEJ76U7nuAnLc6FFkTBAj6gkGyi
+kAnNdn1ZOWr3AjsOot7SV0gbqa1bSxRs15ulbKl+BGyZ0Ggdkb0vzgOPgRXQGgTo
+wFPonpWqh6C0FQZc3HHTAE6NVlHiQNgtPH3ZmxjXbrhgK+EL733BK4wD0FNo6idh
+xTra7jo8GtmhinKtb3AZKwzc19VZrrKjnHs+0ZiE8r0ibT0xVQesXVofeHTIUp+1
+b1rdm79qJpVxnBCM0JcDKusPTgAiXb2TwGbC//l4VvR5wmxrErf92aE9qSZs7UwI
+QyTaMFNeMIYDAA93R5cAhDTpCUWKkCOdWfjdky9Zx1CIRASLJf5mSQIDAQABo4HW
+MIHTMA4GA1UdDwEB/wQEAwIBhjAdBgNVHSUEFjAUBggrBgEFBQcDBAYIKwYBBQUH
+AwIwDwYDVR0TAQH/BAUwAwEB/zAQBgNVHSMECTAHgAUBAgMEBjA7BggrBgEFBQcB
+AQQvMC0wKwYIKwYBBQUHMAGGH2h0dHA6Ly9vY3NwLmRjb25lLmNsdXN0ZXIubG9j
+YWwwEQYDVR0gBAowCDAGBgRVHSAAMC8GA1UdHwQoMCYwJKAioCCGHmh0dHA6Ly9j
+cmwuZGNvbmUuY2x1c3Rlci5sb2NhbDANBgkqhkiG9w0BAQsFAAOCAYEALURpZITY
+nXWhsjsrv/7vq83NJq5ABfCbCzg7sQSldljGlzPDBJ02tr01n5QaP0cNFme2bNEz
+LDX51dw+erP4/ANqMQ5oK0ldtla0p/wruyWOHMbhk8IeJq8nrxrc0DevUjfMQa1r
+7kIhtsSF9Uyze4W/ehq25V3+gMVihIVekxNTScOK7jh6TbdbHs6py7HweQFQY7+3
+pm2kdIhVHVyUDYiJsi3W2HLGLNaTG3UBRKJmJp4ugA8rsxlH4QK0YsGEG/s8OjFK
+y/rD73dEYpVt2oeUrN7KtuPzAeKu5/mxFOMSApXP04jb9OKoVXQ9LA8SMla9eY4L
+G+aAG1OB3ylPRWprKFD5FAQqfBLfUZS7rFeR3rWrMJFt7+QhuWyySy1h9D9btIvQ
+ct0GCpI9S1z/RivNwEq1Lg1KpcHg8/w+ik/lj0ikRGtWOhbagKBMssXWYn2d6pOd
+Vob9z23v5rxWiY4gBpbLySQ/0WO7g6rYc12QL4LzMohO9Rdgfq/peJx4
+-----END CERTIFICATE-----"""
+
+
+def test_is_self_signed_valid():
+    cert = loader.load_pem_certificate(_SELF_SIGNED_CERT_PEM)
+    validation.ValidatorContainer(
+        validators=certificate.create_decoding_validators({}, {})
+    ).validate(cert.root)
+
+    assert cert.is_self_issued is True
+    assert cert.is_self_signed is True
+
+
+def test_is_self_signed_invalid_signature():
+    valid_cert = loader.load_pem_certificate(_SELF_SIGNED_CERT_PEM)
+    tampered_der = bytearray(valid_cert.substrate)
+    tampered_der[-1] ^= 0xFF
+
+    cert = loader.load_der_certificate(bytes(tampered_der))
+    validation.ValidatorContainer(
+        validators=certificate.create_decoding_validators({}, {})
+    ).validate(cert.root)
+
+    assert cert.is_self_issued is True
+    assert cert.is_self_signed is False
