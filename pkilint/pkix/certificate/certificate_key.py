@@ -12,7 +12,7 @@ from pkilint import validation, util, document
 from pkilint.itu import bitstring
 from pkilint.nist.asn1 import csor
 from pkilint.pkix.certificate.certificate_extension import KeyUsageBitName
-from pkilint.pkix.key import verify_signature
+from pkilint.pkix.key import verify_signature, InvalidPublicKeyError
 
 
 class SubjectPublicKeyDecoder(document.ValueDecoder):
@@ -177,11 +177,17 @@ class SubjectSignatureVerificationValidator(validation.Validator):
         "pkix.unsupported_algorithm",
     )
 
+    VALIDATION_INVALID_PUBLIC_KEY = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.invalid_public_key",
+    )
+
     def __init__(self, *, tbs_node_retriever, **kwargs):
         super().__init__(
             validations=[
                 self.VALIDATION_SIGNATURE_MISMATCH,
                 self.VALIDATION_UNSUPPORTED_ALGORITHM,
+                self.VALIDATION_INVALID_PUBLIC_KEY,
             ],
             **kwargs,
         )
@@ -191,7 +197,14 @@ class SubjectSignatureVerificationValidator(validation.Validator):
     def validate(self, node):
         issuer_cert_doc = document.get_document_by_name(node, "issuer")
 
-        public_key = issuer_cert_doc.public_key_object
+        try:
+            public_key = issuer_cert_doc.public_key_object
+        except InvalidPublicKeyError as e:
+            raise validation.ValidationFindingEncountered(
+                self.VALIDATION_INVALID_PUBLIC_KEY,
+                f"Issuer certificate has an invalid public key: {e}",
+            )
+
         if public_key is None:
             raise validation.ValidationFindingEncountered(
                 self.VALIDATION_UNSUPPORTED_ALGORITHM

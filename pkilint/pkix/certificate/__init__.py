@@ -157,7 +157,11 @@ class RFC5280Certificate(Document):
         if not self.is_self_issued:
             return False
 
-        public_key = self.public_key_object
+        # return False if the key material is invalid
+        try:
+            public_key = self.public_key_object
+        except key.InvalidPublicKeyError:
+            return False
 
         # return False if the certificate certifies an unsupported public key type
         if public_key is None:

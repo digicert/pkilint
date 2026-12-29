@@ -8,7 +8,7 @@ from pyasn1_alt_modules import rfc5280, rfc4262, rfc6962, rfc3739
 
 from pkilint import validation, oid
 from pkilint.itu.bitstring import has_named_bit
-from pkilint.pkix import extension
+from pkilint.pkix import extension, key
 from pkilint.pkix.extension import (
     get_criticality_from_decoded_node,
     ExtensionCriticalityValidator,
@@ -651,11 +651,17 @@ class AuthorityKeyIdentifierPresenceValidator(validation.Validator):
         "pkix.aki_absent_self_issued_and_unsupported_algorithm",
     )
 
+    VALIDATION_INVALID_PUBLIC_KEY = validation.ValidationFinding(
+        validation.ValidationFindingSeverity.ERROR,
+        "pkix.invalid_public_key",
+    )
+
     def __init__(self):
         super().__init__(
             validations=[
                 self.VALIDATION_AKI_EXTENSION_NOT_PRESENT,
                 self.VALIDATION_UNSUPPORTED_ALGORITHM,
+                self.VALIDATION_INVALID_PUBLIC_KEY,
             ],
             pdu_class=rfc5280.Certificate,
         )
@@ -669,7 +675,13 @@ class AuthorityKeyIdentifierPresenceValidator(validation.Validator):
             return
 
         if cert_doc.is_ca and cert_doc.is_self_issued:
-            public_key = cert_doc.public_key_object
+            try:
+                public_key = cert_doc.public_key_object
+            except key.InvalidPublicKeyError as e:
+                raise validation.ValidationFindingEncountered(
+                    self.VALIDATION_INVALID_PUBLIC_KEY,
+                    f"Self-issued CA certificate has an invalid public key: {e}",
+                )
 
             if public_key is None:
                 key_oid = str(
