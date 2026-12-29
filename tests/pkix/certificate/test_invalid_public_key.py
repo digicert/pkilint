@@ -99,3 +99,10 @@ def test_signature_verification_reports_invalid_issuer_key():
     with pytest.raises(ValidationFindingEncountered) as e:
         v.validate(sig_node)
     assert e.value.finding == v.VALIDATION_INVALID_PUBLIC_KEY
+
+
+def test_is_self_signed_is_false_for_certificate_cryptography_rejects():
+    # A self-issued CA whose validity time pyasn1 accepts but cryptography
+    # rejects. is_self_signed must not raise; the signature cannot be verified.
+    doc = _load_decoded("malformed_validity_self_issued_no_aki.crttest")
+    assert doc.is_self_signed is False

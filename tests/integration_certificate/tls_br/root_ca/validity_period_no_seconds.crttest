@@ -31,7 +31,7 @@ fqCSJuVtm2b/nVKdYZa2D1cQt2Lh2+bmpcE7/jz6Pg2W5ek=
 -----END CERTIFICATE-----
 
 node_path,validator,severity,code,message
-certificate,AuthorityKeyIdentifierPresenceValidator,FATAL,base.unhandled_exception,"error parsing asn1 value: ParseError { kind: InvalidValue, location: [""Certificate::tbs_cert"", ""TbsCertificate::validity"", ""Validity::not_before"", ""Time::UtcTime""] }"
+certificate,AuthorityKeyIdentifierPresenceValidator,ERROR,pkix.authority_key_identifier_extension_absent,
 certificate.tbsCertificate.extensions.1.extnValue.keyUsage,CaKeyUsageValidator,NOTICE,cabf.ca_certificate_no_digital_signature_bit,
 certificate.tbsCertificate.validity.notBefore,RootValidityPeriodValidator,ERROR,pkix.invalid_time_syntax,"notBefore: ""1001010100Z"" does not match UTCTime regular expression ""^(?P<year>\d{2})(?P<month>\d{2})(?P<day>\d{2})(?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})Z$"""
 certificate.tbsCertificate.validity.notAfter.utcTime,UtcTimeCorrectSyntaxValidator,ERROR,pkix.utctime_incorrect_syntax,"""3912312359Z"" does not match UTCTime regular expression ""^(?P<year>\d{2})(?P<month>\d{2})(?P<day>\d{2})(?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})Z$"""

@@ -709,6 +709,12 @@ class AuthorityKeyIdentifierPresenceValidator(validation.Validator):
                     self.VALIDATION_UNSUPPORTED_ALGORITHM,
                     f"Self-issued certificate uses unsupported signature algorithm: {sig_oid}",
                 )
+            except ValueError:
+                # cryptography cannot parse this certificate, for example a
+                # malformed field that pyasn1 accepts; the syntax validator for
+                # that field reports the defect. The self-signature cannot be
+                # confirmed, so fall through to the missing-AKI finding.
+                pass
 
         raise validation.ValidationFindingEncountered(
             self.VALIDATION_AKI_EXTENSION_NOT_PRESENT
