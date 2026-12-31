@@ -14,5 +14,5 @@ LriI
 -----END CERTIFICATE-----
 
 node_path,validator,severity,code,message
-certificate,AuthorityKeyIdentifierPresenceValidator,ERROR,pkix.invalid_public_key,Self-issued CA certificate has an invalid public key: e must be >= 3 and < n.
+certificate,AuthorityKeyIdentifierPresenceValidator,ERROR,pkix.invalid_public_key,Self-issued CA certificate has an invalid public key
 certificate.tbsCertificate.extensions.0.extnValue.subjectKeyIdentifier,SubjectKeyIdentifierValidator,NOTICE,pkix.unknown_subject_key_identifier_calculation_method,

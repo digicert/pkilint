@@ -199,10 +199,10 @@ class SubjectSignatureVerificationValidator(validation.Validator):
 
         try:
             public_key = issuer_cert_doc.public_key_object
-        except InvalidPublicKeyError as e:
+        except InvalidPublicKeyError:
             raise validation.ValidationFindingEncountered(
                 self.VALIDATION_INVALID_PUBLIC_KEY,
-                f"Issuer certificate has an invalid public key: {e}",
+                "Issuer certificate has an invalid public key",
             )
 
         if public_key is None:
