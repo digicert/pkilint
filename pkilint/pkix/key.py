@@ -14,6 +14,16 @@ from pkilint import document
 from pkilint.document import PDUNode
 from pkilint.nist.asn1 import fips_203, fips_204, fips_205
 
+
+class InvalidPublicKeyError(ValueError):
+    """Raised when a supported algorithm's public key material is invalid.
+
+    This is distinct from an unsupported algorithm, which ``convert_spki_to_object``
+    reports by returning ``None``. It subclasses ``ValueError`` so that callers that
+    already catch ``ValueError`` keep working.
+    """
+
+
 SUBJECT_PUBLIC_KEY_ALGORITHM_IDENTIFIER_MAPPINGS = {
     rfc3279.rsaEncryption: rfc5480.RSAPublicKey(),
     rfc5480.id_ecPublicKey: rfc5480.ECPoint(),
@@ -59,31 +69,36 @@ _EC_PUBLIC_KEY_OIDS = {rfc5480.id_ecPublicKey, rfc5480.id_ecDH, rfc5480.id_ecMQV
 def convert_spki_to_object(spki_node: PDUNode):
     key_type = spki_node.navigate("algorithm.algorithm").pdu
 
-    if key_type == rfc3279.rsaEncryption:
-        rsa_public_key = spki_node.navigate("subjectPublicKey.rSAPublicKey")
+    try:
+        if key_type == rfc3279.rsaEncryption:
+            rsa_public_key = spki_node.navigate("subjectPublicKey.rSAPublicKey")
 
-        modulus = rsa_public_key.children["modulus"].pdu
-        exponent = rsa_public_key.children["publicExponent"].pdu
+            modulus = rsa_public_key.children["modulus"].pdu
+            exponent = rsa_public_key.children["publicExponent"].pdu
 
-        return rsa.RSAPublicNumbers(int(exponent), int(modulus)).public_key()
-    elif key_type in _EC_PUBLIC_KEY_OIDS:
-        curve_oid = spki_node.navigate(
-            "algorithm.parameters.eCParameters.namedCurve"
-        ).pdu
+            return rsa.RSAPublicNumbers(int(exponent), int(modulus)).public_key()
+        elif key_type in _EC_PUBLIC_KEY_OIDS:
+            curve_oid = spki_node.navigate(
+                "algorithm.parameters.eCParameters.namedCurve"
+            ).pdu
 
-        curve = EC_CURVE_OID_TO_OBJECT_MAPPINGS.get(curve_oid)
-        if curve is not None:
-            return ec.EllipticCurvePublicKey.from_encoded_point(
-                curve, spki_node.navigate("subjectPublicKey").pdu.asOctets()
+            curve = EC_CURVE_OID_TO_OBJECT_MAPPINGS.get(curve_oid)
+            if curve is not None:
+                return ec.EllipticCurvePublicKey.from_encoded_point(
+                    curve, spki_node.navigate("subjectPublicKey").pdu.asOctets()
+                )
+        elif key_type == rfc8410.id_Ed448:
+            return ed448.Ed448PublicKey.from_public_bytes(
+                spki_node.navigate("subjectPublicKey").pdu.asOctets()
             )
-    elif key_type == rfc8410.id_Ed448:
-        return ed448.Ed448PublicKey.from_public_bytes(
-            spki_node.navigate("subjectPublicKey").pdu.asOctets()
-        )
-    elif key_type == rfc8410.id_Ed25519:
-        return ed25519.Ed25519PublicKey.from_public_bytes(
-            spki_node.navigate("subjectPublicKey").pdu.asOctets()
-        )
+        elif key_type == rfc8410.id_Ed25519:
+            return ed25519.Ed25519PublicKey.from_public_bytes(
+                spki_node.navigate("subjectPublicKey").pdu.asOctets()
+            )
+    except (ValueError, OverflowError) as e:
+        # The algorithm is supported but the key material is invalid, for example
+        # an out-of-range RSA modulus or exponent or a malformed curve point.
+        raise InvalidPublicKeyError(str(e)) from e
 
     # TODO: others
     return None
