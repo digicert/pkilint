@@ -171,10 +171,8 @@ class RFC5280Certificate(Document):
             is_self_signed = self.is_signed_with_key(public_key)
             return is_self_signed
 
-        # gracefully handle unsupported signature algorithms, and certificates
-        # that cryptography cannot parse (a malformed field pyasn1 accepts):
-        # neither is a verified self-signature.
-        except (exceptions.UnsupportedAlgorithm, ValueError):
+        # gracefully handle unsupported signature algorithms
+        except exceptions.UnsupportedAlgorithm:
             return False
 
     def get_extension_by_oid(self, oid):

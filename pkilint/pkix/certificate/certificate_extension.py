@@ -656,18 +656,12 @@ class AuthorityKeyIdentifierPresenceValidator(validation.Validator):
         "pkix.invalid_public_key",
     )
 
-    VALIDATION_UNVERIFIABLE_SELF_SIGNATURE = validation.ValidationFinding(
-        validation.ValidationFindingSeverity.ERROR,
-        "pkix.aki_absent_self_issued_and_unverifiable_signature",
-    )
-
     def __init__(self):
         super().__init__(
             validations=[
                 self.VALIDATION_AKI_EXTENSION_NOT_PRESENT,
                 self.VALIDATION_UNSUPPORTED_ALGORITHM,
                 self.VALIDATION_INVALID_PUBLIC_KEY,
-                self.VALIDATION_UNVERIFIABLE_SELF_SIGNATURE,
             ],
             pdu_class=rfc5280.Certificate,
         )
@@ -714,16 +708,6 @@ class AuthorityKeyIdentifierPresenceValidator(validation.Validator):
                 raise validation.ValidationFindingEncountered(
                     self.VALIDATION_UNSUPPORTED_ALGORITHM,
                     f"Self-issued certificate uses unsupported signature algorithm: {sig_oid}",
-                )
-            except ValueError:
-                # cryptography cannot parse this certificate, for example a
-                # malformed field that pyasn1 accepts; the field's own syntax
-                # validator reports the defect. The self-signature cannot be
-                # confirmed, so report that rather than treat it as a verified
-                # self-signed root or as a plain missing AKI.
-                raise validation.ValidationFindingEncountered(
-                    self.VALIDATION_UNVERIFIABLE_SELF_SIGNATURE,
-                    "Authority Key Identifier extension is absent in a self-issued certificate whose self-signature could not be verified",
                 )
 
         raise validation.ValidationFindingEncountered(
