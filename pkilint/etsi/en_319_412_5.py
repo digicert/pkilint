@@ -221,7 +221,7 @@ class QcEuLimitValueValidator(validation.Validator):
 
         # Let's remove the testing and unknown currency codes from the set.
         alpha_bad_codes = {"XTS", "XXX"}
-        numeric_bad_codes = {"999", "963"}
+        numeric_bad_codes = {999, 963}
 
         self._alpha_codes -= alpha_bad_codes
         self._numeric_codes -= numeric_bad_codes
@@ -240,31 +240,37 @@ class QcEuLimitValueValidator(validation.Validator):
         findings = []
         currency_code_type, iso_code = node.children["currency"].child
         if currency_code_type != "alphabetic":
+            iso_code = int(iso_code.pdu)
             findings.append(
                 validation.ValidationFindingDescription(
-                    self.DISCOURAGED_VALIDATION_NUMERIC_CURRENCY_CODE_PRESENT, None
+                    self.DISCOURAGED_VALIDATION_NUMERIC_CURRENCY_CODE_PRESENT,
+                    f'Numeric currency code used: "{iso_code}"',
                 )
             )
-            iso_code = int(iso_code.pdu)
         else:
             iso_code = str(iso_code.pdu)
 
         if iso_code not in self._alpha_codes and iso_code not in self._numeric_codes:
             findings.append(
                 validation.ValidationFindingDescription(
-                    self.VALIDATION_CURRENCY_CODE_INVALID, None
+                    self.VALIDATION_CURRENCY_CODE_INVALID,
+                    f'Invalid ISO 4217 currency code: "{iso_code}"',
                 )
             )
-        if node.children["amount"].pdu < 0:
+        amount = int(node.children["amount"].pdu)
+        if amount < 0:
             findings.append(
                 validation.ValidationFindingDescription(
-                    self.VALIDATION_AMOUNT_NEGATIVE, None
+                    self.VALIDATION_AMOUNT_NEGATIVE,
+                    f"Negative amount value: {amount}",
                 )
             )
-        if node.children["exponent"].pdu < 0:
+        exponent = int(node.children["exponent"].pdu)
+        if exponent < 0:
             findings.append(
-                validation.ValidationFindingEncountered(
-                    self.VALIDATION_EXPONENT_NEGATIVE, None
+                validation.ValidationFindingDescription(
+                    self.VALIDATION_EXPONENT_NEGATIVE,
+                    f"Negative exponent value: {exponent}",
                 )
             )
 
